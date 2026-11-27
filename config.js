@@ -1,1 +1,1 @@
-window.MUSEUM_CONFIG={url:'YOUR_SUPABASE_URL',key:'YOUR_PUBLISHABLE_OR_ANON_KEY'};
+window.MUSEUM_CONFIG={url:'https://slhhtpjlomsringkmwyc.supabase.co/rest/v1/',key:'sb_publishable_WEfHLPwWLqftR8zbJIVakQ_2CdVe6Pt'};
