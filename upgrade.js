@@ -28,4 +28,134 @@ edit=function(i={}){if(i.details?.module==='gallery')return galleryEdit(i);if(i.
 function report(){let m=dialog('观影报告'),period=field(m,'统计周期','all','text',{all:'全部',month:'本月',year:'今年',custom:'自定义'}),start=field(m,'开始日期','','date'),end=field(m,'结束日期','','date'),out=el('div');m.append(out);function draw(){clear(out);let now=new Date(),y=String(now.getFullYear()),mo=y+'-'+String(now.getMonth()+1).padStart(2,'0');let a=watched().filter(i=>period.value==='all'||(period.value==='year'?i.event_date?.startsWith(y):period.value==='month'?i.event_date?.startsWith(mo):i.event_date&&(!start.value||i.event_date>=start.value)&&(!end.value||i.event_date<=end.value)));let rated=a.filter(i=>i.details.rating!=null&&i.details.rating!==''&&Number(i.details.rating)>=0&&Number(i.details.rating)<=5);let st=el('div',null,'stats');for(let [v,l] of [[a.length,'已看'],[rated.length?(rated.reduce((s,i)=>s+Number(i.details.rating),0)/rated.length).toFixed(2):'—','平均分'],[rated.length,'有效评分']]){let x=el('div',null,'stat');x.append(el('strong',v),el('small',l));st.append(x)}out.append(st,el('h3','评分排行'));for(let i of rated.sort((a,b)=>b.details.rating-a.details.rating).slice(0,5))row(out,i);out.append(btn('生成分享图',wrapped))}for(let x of [period,start,end])x.onchange=draw;draw()}
 function palette(g){let im=g.querySelector('img');if(!im)return;function apply(){try{let cv=document.createElement('canvas');cv.width=cv.height=20;let x=cv.getContext('2d');x.drawImage(im,0,0,20,20);let a=x.getImageData(0,0,20,20).data,r=[0,0,0];for(let j=0;j<a.length;j+=4)for(let k=0;k<3;k++)r[k]+=a[j+k]/400;if(page!=='home'||!g.isConnected)return;document.documentElement.style.setProperty('--paper',`rgb(${r.map(v=>Math.round(255*.85+v*.15))})`);document.documentElement.style.setProperty('--accent',`rgb(${r.map(v=>Math.round(v*.55+20))})`)}catch{}}if(im.complete)apply();else im.addEventListener('load',apply,{once:true})}
 render=function(){let c=$('content'),t=$('tools');clear(c);clear(t);clear($('account'));$('account').append(owner?btn('退出',async()=>{check(await db.auth.signOut());page='home';await load()}):btn('登录',login));clear($('nav'));for(let [k,v] of Object.entries(pages)){let b=btn(v,()=>{page=k;render()});b.dataset.symbol={home:'⌂',film:'▷',gallery:'▧',journal:'≡',mine:'○'}[k];if(page===k)b.classList.add('active');$('nav').append(b)}for(let k of ['--paper','--accent'])document.documentElement.style.removeProperty(k);if(page==='home'){heading(c,'Collected moments.','生活的收藏片段',owner?btn('＋ 照片',()=>galleryEdit()):null);let a=photos().slice(0,7);if(!a.length)return empty(c,'还没有照片。把喜欢的瞬间放进这里。',owner?btn('收藏第一张照片',()=>galleryEdit()):null);let g=el('div',null,'collage');for(let i of a){let x=el('article');picture(x,i.image_path);x.onclick=()=>detail(i);g.append(x)}c.append(g,btn('查看全部照片',()=>{page='gallery';render()}));let ob=new MutationObserver(()=>{if(g.firstChild.querySelector('img')){ob.disconnect();palette(g.firstChild)}});ob.observe(g.firstChild,{childList:true});return}if(page==='film'){heading(c,'Film notes.','影视档案',owner?btn('＋ 记录',()=>filmEdit()):null);if(owner){t.append(btn('待看清单',watchlist),btn('观影报告',report),btn('分享图',wrapped))}chips(c,[['','全部'],['watched','已看'],['watching','在看'],['planned','待看'],['dropped','弃剧']],filmFilter,k=>{filmFilter=k;render()});let search=el('input');search.placeholder='搜索剧名';c.append(search);let list=el('div');c.append(list);function draw(){clear(list);let a=films().filter(i=>(!filmFilter||i.details?.status===filmFilter)&&i.title.toLowerCase().includes(search.value.toLowerCase()));for(let i of a)row(list,i);if(!a.length)empty(list,'暂无记录')}search.oninput=draw;draw();return}if(page==='gallery'){heading(c,'Gallery.','图片收藏',owner?btn('＋ 上传',()=>galleryEdit()):null);let a=photos();chips(c,[['','全部'],...[...new Set(a.map(i=>i.details.group||'其他'))].map(x=>[x,x])],photoFilter,k=>{photoFilter=k;render()});let g=el('div',null,'masonry');for(let i of a.filter(i=>!photoFilter||i.details.group===photoFilter)){let x=el('article');picture(x,i.image_path);x.onclick=()=>detail(i);g.append(x)}c.append(g);if(!g.children.length)empty(c,'这里还没有照片');return}if(page==='journal'){heading(c,'Dear diary.','文字收藏',owner?btn('＋ 写一篇',()=>oldEdit({category:'words'})):null);chips(c,[['','全部'],['words','私人随笔'],['fav','心动记录'],['stage','戏剧记录'],['life','生活记录']],journalFilter,k=>{journalFilter=k;render()});let a=visible().filter(i=>i.category!=='film'&&!i.details?.module&&(!journalFilter||i.category===journalFilter));for(let i of a)row(c,i,true);if(!a.length)empty(c,'留给未来的文字。');return}if(page==='mine'){heading(c,'My space.','个人空间');if(!owner)return empty(c,'登录后管理你的私人收藏。',btn('登录',login));for(let [title,sub,fn] of [['心动账本','记录为喜欢付出的每一笔',ledger],['导入资料','JSON 馆藏资料',importDialog],['导出备份','保存现有数据',backup],['批量补图','为影视补充海报',posterImport],['回收站','恢复已删除的馆藏',()=>{page='trash';render()}],['历史展览','保留旧版展览',()=>{page='exhibitions';render()}]]){let r=el('div',null,'settingrow'),d=el('div',null,'grow');d.append(el('h3',title),el('small',sub));r.append(d,el('span','›'));r.onclick=fn;c.append(r)}return}heading(c,page==='trash'?'Recently deleted.':'Exhibitions.','历史收藏',btn('返回',()=>{page='mine';render()}));if(page==='trash'&&owner)for(let i of items.filter(i=>i.deleted))row(c,i,true);if(page==='exhibitions')for(let s of shows){let b=btn(s.title,()=>showDetail(s));c.append(b)}};
+importDialog = function () {
+  if (!owner) return;
+
+  let m = dialog('增量导入私人资料');
+  let f = field(m, '选择 JSON', '', 'file');
+  f.accept = '.json';
+
+  m.append(btn('预览并导入', async () => {
+    if (!f.files.length) throw Error('请选择文件');
+
+    let data = JSON.parse(await f.files[0].text());
+    let rows = data.items;
+
+    if (!Array.isArray(rows)) throw Error('格式错误');
+
+    let inserts = [];
+    let updates = [];
+    let skipped = 0;
+
+    const aliases = {
+      '解开跆拳道的诅咒': '解除跆拳道的诅咒',
+      '大都市的爱情法': '大都市爱情法',
+      '以你的指尖触碰我的温度': '指尖的温度',
+      '致我的星星（1.2）': '致我的星星',
+      '弱小英雄1.2': '弱小英雄'
+    };
+
+    const norm = t => String(aliases[t] || t)
+      .replace(/[\s（）()、.，,]/g, '');
+
+    const missing = v => v == null || v === '';
+
+    for (let r of rows) {
+      if (typeof r.title !== 'string' ||
+          !r.title.trim() ||
+          !cats[r.category]) {
+        throw Error('无效记录');
+      }
+
+      let matches = items.filter(i =>
+        norm(i.title) === norm(r.title) &&
+        (
+          i.category === r.category &&
+          i.details?.module === r.details?.module ||
+          r.details?.module === 'watchlist' &&
+          i.category === 'film'
+        )
+      );
+
+      if (matches.length > 1 ||
+          matches.some(i => i.deleted ||
+          i.visibility !== 'private')) {
+        skipped++;
+        continue;
+      }
+
+      let i = matches[0];
+
+      if (!i) {
+        inserts.push({
+          ...r,
+          visibility: 'private'
+        });
+        continue;
+      }
+
+      let patch = {};
+      let d = { ...i.details };
+
+      if (r.details?.module === 'watchlist' &&
+          i.category === 'film') {
+        skipped++;
+        continue;
+      }
+
+      for (let [k, v] of Object.entries(r.details || {})) {
+        if (missing(d[k]) && !missing(v)) {
+          d[k] = v;
+        }
+      }
+
+      if (JSON.stringify(d) !== JSON.stringify(i.details)) {
+        patch.details = d;
+      }
+
+      if (missing(i.note) && r.note) {
+        patch.note = r.note;
+      } else if (
+        r.note &&
+        i.note !== r.note &&
+        !i.note.includes(r.note)
+      ) {
+        patch.note = i.note +
+          '\n\n【历史观影原文】\n' + r.note;
+      }
+
+      if (!i.event_date && r.event_date) {
+        patch.event_date = r.event_date;
+      }
+
+      if (Object.keys(patch).length) {
+        updates.push({ id: i.id, patch });
+      } else {
+        skipped++;
+      }
+    }
+
+    if (!confirm(
+      `新增 ${inserts.length} 条，` +
+      `补充 ${updates.length} 条，` +
+      `跳过 ${skipped} 条。继续？`
+    )) return;
+
+    if (inserts.length) {
+      check(await db.from('items').insert(inserts));
+    }
+
+    for (let u of updates) {
+      check(await db.from('items')
+        .update(u.patch)
+        .eq('id', u.id)
+        .eq('visibility', 'private'));
+    }
+
+    m.close();
+    await load();
+    alert('导入完成');
+  }));
+};
+
 init().catch(err);
