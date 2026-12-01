@@ -244,3 +244,50 @@ function museumEditLedger(item){
     ledger();
   }));
 }
+
+// MY MUSEUM 2.2.3: reliable homepage image mounting.
+// The previous renderer created image elements inside detached cards. A signed
+// URL could resolve before the card entered the document; picture() then
+// discarded it because img.isConnected was false. Render cards first, attach
+// the collage, and only then start image loading.
+const museumRenderBeforeImageFix = render;
+const museumPictureBeforeImageFix = picture;
+render = function(){
+  if (page !== 'home') {
+    museumRenderBeforeImageFix();
+    return;
+  }
+
+  // Reuse the existing renderer for navigation/account state, but suppress its
+  // temporary homepage image nodes. The real collage is mounted below.
+  const savedPicture = picture;
+  picture = function(){};
+  try { museumRenderBeforeImageFix(); }
+  finally { picture = savedPicture; }
+
+  const c = $('content');
+  clear(c);
+  heading(c, 'Collected moments.', '生活的收藏片段', owner ? btn('＋ 照片', () => galleryEdit()) : null);
+
+  const rows = museumPhotoRowsForHome();
+  if (!rows.length) {
+    empty(c, '还没有照片。把喜欢的瞬间放进这里。', owner ? btn('收藏第一张照片', () => galleryEdit()) : null);
+    return;
+  }
+
+  const g = el('div', null, 'collage borderless-collage');
+  const cards = rows.map(item => {
+    const card = el('article');
+    if (item.details?.homeHero) card.classList.add('home-hero-photo');
+    if (item.details?.pinned) card.classList.add('pinned-photo');
+    card.onclick = () => detail(item);
+    g.append(card);
+    return { card, item };
+  });
+
+  // Critical: mount all cards before picture() starts resolving signed URLs.
+  c.append(g, btn('查看全部照片', () => { page = 'gallery'; render(); }));
+  museumHomeEagerUsed = false;
+  for (const {card, item} of cards) museumPictureBeforeImageFix(card, item.image_path);
+  palette(g);
+};

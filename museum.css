@@ -54,3 +54,19 @@ dialog{width:min(620px,94vw);max-height:88vh;overflow:auto;border:1px solid var(
 /* 2.2.2: preserve every homepage photo's intrinsic aspect ratio. */
 .collage.borderless-collage article img{aspect-ratio:auto!important;height:auto!important;object-fit:contain!important;max-height:none!important}
 .collage.borderless-collage article{height:auto!important;min-height:0!important;align-self:start}
+
+/* 2.2.3: ensure homepage photos are not skipped by content-visibility while
+   IntersectionObserver/native lazy loading is resolving their signed URLs. */
+.collage.borderless-collage article{
+  content-visibility:visible!important;
+  contain-intrinsic-size:auto!important;
+  min-width:0;
+}
+.collage.borderless-collage article img{
+  display:block!important;
+  width:100%!important;
+  height:auto!important;
+  max-height:none!important;
+  aspect-ratio:auto!important;
+  object-fit:contain!important;
+}
