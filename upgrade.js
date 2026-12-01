@@ -108,3 +108,139 @@ saveRow=async function(data,id){
 };
 
 init().catch(err);
+
+// MY MUSEUM 2.2.1 hotfix: borderless home collage, persistent photo pinning,
+// and complete Heart Ledger edit/delete actions. No database schema changes.
+const museumDetailBeforePin = detail;
+const museumRenderBeforePin = render;
+
+function museumPhotoRowsForHome(){
+  const rows = photos().filter(i => i.image_path);
+  const stamp = i => String(i.created_at || i.event_date || '');
+  return rows.sort((a,b) => {
+    const ah = !!a.details?.homeHero, bh = !!b.details?.homeHero;
+    if (ah !== bh) return ah ? -1 : 1;
+    const ap = !!a.details?.pinned, bp = !!b.details?.pinned;
+    if (ap !== bp) return ap ? -1 : 1;
+    return stamp(b).localeCompare(stamp(a));
+  }).slice(0,7);
+}
+
+async function museumSetPhotoFlags(photoItem, patch, makeHero=false){
+  if (!owner) throw Error('请先登录后管理照片');
+  if (!photoItem || photoItem.details?.module !== 'gallery') throw Error('找不到这张照片');
+  if (makeHero) {
+    const currentHero = photos().find(p => p.details?.homeHero && p.id !== photoItem.id);
+    if (currentHero) {
+      const cleared = {...currentHero.details, homeHero:false};
+      check(await db.from('items').update({details:cleared}).eq('id',currentHero.id),'取消旧首页主图');
+      items = items.map(x => x.id===currentHero.id ? {...x,details:cleared} : x);
+    }
+  }
+  const nextDetails = {...photoItem.details, ...patch};
+  check(await db.from('items').update({details:nextDetails}).eq('id',photoItem.id),'保存照片置顶设置');
+  items = items.map(x => x.id===photoItem.id ? {...x,details:nextDetails} : x);
+  render();
+  const updated = items.find(x => x.id===photoItem.id);
+  if (updated) detail(updated);
+}
+
+detail = function(i){
+  museumDetailBeforePin(i);
+  if (!owner || i?.details?.module !== 'gallery' || i.deleted) return;
+  const m = $('modal');
+  m.append(
+    btn(i.details?.pinned ? '取消置顶' : '照片置顶', async () => {
+      await museumSetPhotoFlags(i, {pinned:!i.details?.pinned, homeHero:i.details?.homeHero ? false : !!i.details?.homeHero});
+    }),
+    btn(i.details?.homeHero ? '当前为首页主图' : '设为首页主图', async () => {
+      if (i.details?.homeHero) return;
+      await museumSetPhotoFlags(i, {pinned:true, homeHero:true}, true);
+    })
+  );
+  if (i.details?.pinned || i.details?.homeHero) {
+    m.append(btn('取消首页主图/置顶', async () => {
+      await museumSetPhotoFlags(i, {pinned:false, homeHero:false});
+    }));
+  }
+};
+
+// Rebuild only the homepage collage after the existing renderer has run.
+// The existing photo layout and adaptive-light theme are retained; photo frames are removed.
+render = function(){
+  museumRenderBeforePin();
+  if (page !== 'home') return;
+  const c = $('content');
+  const oldGrid = c.querySelector('.collage');
+  if (!oldGrid) return;
+  const rows = museumPhotoRowsForHome();
+  const g = el('div', null, 'collage borderless-collage');
+  for (const item of rows) {
+    const card = el('article');
+    if (item.details?.homeHero) card.classList.add('home-hero-photo');
+    if (item.details?.pinned) card.classList.add('pinned-photo');
+    picture(card, item.image_path);
+    card.onclick = () => detail(item);
+    g.append(card);
+  }
+  oldGrid.replaceWith(g);
+  if (g.firstElementChild) palette(g);
+};
+
+// Replace the earlier display-only ledger with editable and removable entries.
+ledger = function(){
+  if (!owner) return;
+  const m = dialog('心动账本');
+  const rows = moduleRows('ledger').sort((a,b) => String(b.event_date||b.created_at||'').localeCompare(String(a.event_date||a.created_at||'')));
+  const total = rows.reduce((sum,i) => sum + (Number(i.details?.amount)||0), 0);
+  m.append(el('h2', '累计 ¥' + total.toFixed(2)));
+  const list = el('div', null, 'ledger-list');
+  if (!rows.length) list.append(el('p','还没有消费记录。','muted'));
+  for (const item of rows) {
+    const entry = el('section', null, 'ledger-entry');
+    const info = el('div', null, 'grow');
+    info.append(el('h3',item.title),el('small',[item.event_date||'日期未知',item.details?.group||'其他'].join(' · ')));
+    if (item.note) info.append(el('p',item.note,'muted'));
+    const amount = el('strong','¥'+(Number(item.details?.amount)||0).toFixed(2),'ledger-amount');
+    const actions = el('div',null,'ledger-actions');
+    actions.append(
+      btn('编辑',()=>museumEditLedger(item)),
+      btn('删除',async()=>{
+        if (!confirm(`确定删除「${item.title}」这笔消费吗？删除后可在回收站恢复。`)) return;
+        check(await db.from('items').update({deleted:true}).eq('id',item.id),'删除消费记录');
+        items = items.map(x=>x.id===item.id?{...x,deleted:true}:x);
+        ledger();
+      })
+    );
+    entry.append(info,amount,actions);
+    list.append(entry);
+  }
+  m.append(list,btn('＋ 添加消费',()=>museumEditLedger(null)));
+};
+
+function museumEditLedger(item){
+  const m = dialog(item ? '编辑消费记录' : '新增消费记录');
+  const title = field(m,'消费名称',item?.title||'');
+  const amount = field(m,'金额（元）',item?.details?.amount??'','number');
+  amount.min = '0'; amount.step = '0.01';
+  const date = field(m,'实际购买日期',item?.event_date||'','date');
+  const group = field(m,'消费分类',item?.details?.group||'周边');
+  const related = field(m,'关联作品 / 演员（选填）',item?.details?.related||'');
+  const note = field(m,'备注',item?.note||'','textarea');
+  m.append(btn('保存',async()=>{
+    const value = Number(amount.value);
+    if (!title.value.trim()) throw Error('请填写消费名称');
+    if (amount.value==='' || !Number.isFinite(value) || value<0) throw Error('请输入有效金额');
+    const details = {...(item?.details||{}),module:'ledger',amount:value,group:group.value.trim()||'其他',related:related.value.trim()};
+    const data = {
+      title:title.value.trim(), category:'words', visibility:item?.visibility||'private',
+      event_date:date.value||null, note:note.value, tags:item?.tags||[], details
+    };
+    const saved = check(await (item
+      ? db.from('items').update(data).eq('id',item.id).select('*').single()
+      : db.from('items').insert(data).select('*').single()),'保存消费记录');
+    if (item) items = items.map(x=>x.id===item.id?saved:x);
+    else items = [saved,...items];
+    ledger();
+  }));
+}

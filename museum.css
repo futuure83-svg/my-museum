@@ -21,3 +21,30 @@ dialog{width:min(620px,94vw);max-height:88vh;overflow:auto;border:1px solid var(
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.tile{cursor:pointer;content-visibility:auto;contain-intrinsic-size:300px}.tile img{width:100%;height:auto;border-radius:14px}.placeholder{display:none}
 @media(max-width:700px){header,main{padding-left:17px;padding-right:17px}main{padding-top:20px;padding-bottom:110px}.collage{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.collage article:first-child{grid-column:span 2;grid-row:auto}.masonry{columns:2;column-gap:9px}.masonry article{margin-bottom:9px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#nav{gap:2px;width:calc(100% - 20px);padding:7px 5px;border-radius:20px}#nav button{min-width:0;flex:1;padding:5px 4px;font-size:11px}.pagehead{align-items:center}.stats{gap:8px}.stat{padding:11px}.score{font-size:22px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* 2.2.1: restore the clean, borderless homepage photo collage. */
+.collage.borderless-collage{gap:10px}
+.collage.borderless-collage article,
+.collage.borderless-collage article:first-child{
+  border:0!important;outline:0!important;box-shadow:none!important;
+  background:transparent!important;border-radius:0!important;padding:0!important;
+}
+.collage.borderless-collage img,
+.collage.borderless-collage article:first-child img,
+.collage.borderless-collage article:not(:first-child) img{
+  display:block;width:100%;height:auto;object-fit:cover;border:0!important;
+  outline:0!important;box-shadow:none!important;border-radius:0!important;
+}
+.collage.borderless-collage .home-hero-photo{position:relative}
+.collage.borderless-collage .home-hero-photo:after{
+  content:'首页主图';position:absolute;left:9px;top:9px;padding:4px 8px;
+  border-radius:999px;background:rgba(20,24,32,.58);color:#fff;
+  font-size:10px;letter-spacing:.04em;pointer-events:none
+}
+.ledger-list{display:grid;gap:0;margin:10px 0 16px}
+.ledger-entry{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.ledger-amount{white-space:nowrap;font-size:16px;color:var(--accent)}
+.ledger-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.ledger-actions button{font-size:12px;padding:6px 10px}
+.ledger-actions button:last-child{color:#a34b55}
+@media(max-width:520px){.ledger-entry{align-items:flex-start;flex-wrap:wrap}.ledger-actions{width:100%;justify-content:flex-end}.collage.borderless-collage{gap:7px}}
