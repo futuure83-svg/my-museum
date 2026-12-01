@@ -23,17 +23,19 @@ dialog{width:min(620px,94vw);max-height:88vh;overflow:auto;border:1px solid var(
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 /* 2.2.1: restore the clean, borderless homepage photo collage. */
-.collage.borderless-collage{gap:10px}
+.collage.borderless-collage{gap:10px;align-items:start;grid-auto-rows:auto}
 .collage.borderless-collage article,
 .collage.borderless-collage article:first-child{
   border:0!important;outline:0!important;box-shadow:none!important;
   background:transparent!important;border-radius:0!important;padding:0!important;
+  height:auto!important;min-height:0!important;align-self:start;grid-row:auto!important;
 }
 .collage.borderless-collage img,
 .collage.borderless-collage article:first-child img,
 .collage.borderless-collage article:not(:first-child) img{
-  display:block;width:100%;height:auto;object-fit:cover;border:0!important;
-  outline:0!important;box-shadow:none!important;border-radius:0!important;
+  display:block;width:100%;height:auto!important;max-height:none!important;
+  aspect-ratio:auto!important;object-fit:contain!important;
+  border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;
 }
 .collage.borderless-collage .home-hero-photo{position:relative}
 .collage.borderless-collage .home-hero-photo:after{
@@ -47,4 +49,8 @@ dialog{width:min(620px,94vw);max-height:88vh;overflow:auto;border:1px solid var(
 .ledger-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 .ledger-actions button{font-size:12px;padding:6px 10px}
 .ledger-actions button:last-child{color:#a34b55}
-@media(max-width:520px){.ledger-entry{align-items:flex-start;flex-wrap:wrap}.ledger-actions{width:100%;justify-content:flex-end}.collage.borderless-collage{gap:7px}}
+@media(max-width:520px){.ledger-entry{align-items:flex-start;flex-wrap:wrap}.ledger-actions{width:100%;justify-content:flex-end}.collage.borderless-collage{gap:7px}.collage.borderless-collage article:first-child{grid-column:span 2;grid-row:auto!important}}
+
+/* 2.2.2: preserve every homepage photo's intrinsic aspect ratio. */
+.collage.borderless-collage article img{aspect-ratio:auto!important;height:auto!important;object-fit:contain!important;max-height:none!important}
+.collage.borderless-collage article{height:auto!important;min-height:0!important;align-self:start}
